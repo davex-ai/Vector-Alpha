@@ -1,5 +1,4 @@
 from load_data import df, g
-import numpy as np
 
 df['1d_return'] = g['Close'].pct_change()
 df['5d_return'] = g['Close'].pct_change(5)
