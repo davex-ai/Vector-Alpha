@@ -1,12 +1,4 @@
 import yfinance as yf
-
-# tickers = ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA"]
-#
-# data = yf.download(tickers, start="2013-01-01", end="2024-12-31", auto_adjust=True)
-# df = data.stack(level=1).rename_axis(['Date', 'Ticker']).sort_index()  # cleaner for returns
-# g = df.groupby('Ticker')
-
-import yfinance as yf
 import pandas as pd
 import os
 
@@ -34,3 +26,5 @@ def get_data(tickers, start_date, end_date):
 # Usage
 tickers = ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA"]
 df = get_data(tickers, "2013-01-01", "2024-12-31")
+df = df.stack(level=1).rename_axis(['Date', 'Ticker']).sort_index()  # cleaner for returns
+g = df.groupby('Ticker')
