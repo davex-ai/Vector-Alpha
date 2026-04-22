@@ -1,38 +1,30 @@
-from scipy.stats import zscore
-
-from load_data import df
+from load_data import df, g
 import numpy as np
 
-df['1d_return'] = zscore(df['Close'].pct_change())
-df['5d_return'] = zscore(df['Close'].pct_change(5))
-df['next_day_return'] = zscore(df['returns'].shift(-1))
+df['1d_return'] = g['Close'].pct_change()
+df['5d_return'] = g['Close'].pct_change(5)
+df['next_day_return'] = g['1d_return'].shift(-1)
 df['y'] = (df['next_day_return'] > 0).astype(int)
 
-df['dist_from_MA5'] = df['Close'] / df['Close'].rolling(window=5).mean()
-df['dist_from_MA10'] = df['Close'] / df['Close'].rolling(window=10).mean()
-df['dist_from_MA20'] = df['Close'] / df['Close'].rolling(window=20).mean()
-
-def zscore(df):
-    mean = df.mean(axis=1)
-    std = df.std(axis=1).replace(0, np.nan)
-
-    return df.sub(mean, axis=0).div(std, axis=0)
+df['dist_from_MA5'] = df['Close'] / g['Close'].transform(lambda x: x.rolling(5).mean())
+df['dist_from_MA10'] = df['Close'] / g['Close'].transform(lambda x: x.rolling(10).mean())
+df['dist_from_MA20'] = df['Close'] / g['Close'].transform(lambda x: x.rolling(20).mean())
 
 def calculate_rsi(series, period=14):
     delta = series.diff()
     gain = (delta.where(delta > 0, 0)).rolling(window=period).mean()
     loss = (-delta.where(delta < 0, 0)).rolling(window=period).mean()
     rs = gain/loss
-    return zscore(100 - (100 / (1 + rs)))
+    return 100 - (100 / (1 + rs))
 
-df['RSI'] = calculate_rsi(df['Close'])
+df['std_5'] = g['1d_return'].transform(lambda x: x.rolling(5).std())
+df['std_10'] = g['1d_return'].transform(lambda x: x.rolling(5).std())
 
-df['std_5'] = df['1d_return'].rolling(window=5).std()
-df['std_10'] = df['1d_return'].rolling(window=10).std()
-
-df['volume_change'] = zscore(df['Volume'].pct_change())
-df['volume_avg_ratio'] = zscore(df['Volume'] / df['Volume'].rolling(window=20).mean())
+df['volume_change'] = g['Volume'].pct_change()
+df['volume_avg_ratio'] = df['Volume'] / g['Volume'].transform(lambda x: x.rolling(20).mean())
+df['RSI'] = g['Close'].transform(calculate_rsi)
+features_to_scale = ['1d_return', '5d_return', 'RSI', 'volume_avg_ratio', 'dist_from_MA20', 'dist_from_MA10', 'dist_from_MA5', 'std_5', 'std_10', 'volume_change',] # why dont u scale dist_from_MA10 or 5, volume_change, std_5 or 10
+df[features_to_scale] = df.groupby('Date')[features_to_scale].transform(lambda x: (x - x.mean()) / x.std())
 df.dropna(inplace=True)
-print(df[['Close', '1d_return', 'RSI', 'volume_avg_ratio']].head())
 print(df.head())
 print(df.describe())
