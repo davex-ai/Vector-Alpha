@@ -76,16 +76,19 @@ for name, model in models.items():
     print(f"Best Score: {grid_search.best_score_:.4f}\n")
 
 
-def get_comprehensive_metrics(model, X_test, y_test, real_returns):
+def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=10):
     # 1. Get Predictions (0 or 1)
-    preds = model.predict(X_test)
+    probs = model.predict_proba(X_test)[:, 1]
+    preds = (probs > 0.55).astype(int)
+
+    cost_pct = cost_bps /10000
 
     # 2. STATISTICAL METRICS (Use y_test)
     precision = precision_score(y_test, preds, zero_division=0)
     recall = recall_score(y_test, preds, zero_division=0)
 
     # 3. FINANCIAL METRICS (Use real_returns)
-    strat_returns = preds * real_returns
+    strat_returns = (preds * real_returns) - (preds * cost_pct)
     downside_std = strat_returns[strat_returns < 0].std()
     sortino = (strat_returns.mean() / downside_std) * np.sqrt(252) if downside_std != 0 else 0
 
@@ -145,6 +148,3 @@ importance = pd.DataFrame({
 print(importance)
 
 joblib.dump(best_models['LR'], 'vector_alpha_lr_model.pkl')
-
-# To load it back later:
-# model = joblib.load('vector_alpha_lr_model.pkl')
