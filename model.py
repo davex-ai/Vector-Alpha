@@ -15,7 +15,7 @@ param_grid = {
     'solver': ['lbfgs']  # Standard solver for L2
 }}
 
-lr_model = {"LR" :LogisticRegression()}
+lr_model = {"LR" :LogisticRegression(class_weight={0: 1.1, 1: 1.0})}
 tscv = TimeSeriesSplit(n_splits=5)
 best_models = {}
 for name, model in lr_model.items():
@@ -24,7 +24,7 @@ for name, model in lr_model.items():
     estimator=model,
     param_grid=param_grid[name],
     cv=tscv,           # This tells Scikit-Learn to use TimeSeriesSplit
-    scoring='precision',
+    scoring='f1',
     n_jobs=-1
     )
     grid_search.fit(X_train, y_train)
@@ -34,7 +34,8 @@ for name, model in lr_model.items():
     print(f"Best Score: {grid_search.best_score_:.4f}\n")
 print(f"{'Threshold':<10} | {'Trades':<8} | {'Precision':<10} | {'Sharpe':<8} | {'Profit Factor'}")
 print("-" * 60)
-thresholds = [0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.62]
+# thresholds = [0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.62]
+thresholds = [0.35, 0.40, 0.45, 0.48, 0.50, 0.55]
 
 def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=10, threshold=0.50):
     # 1. Get Predictions (0 or 1)
@@ -98,6 +99,7 @@ plt.title("LR Equity Curve: Impact of Thresholds & 10bps Costs")
 plt.grid(True, alpha=0.3)
 plt.show()
 
+plt.figure(figsize=(10, 6))
 for name, model in best_models.items():
     # Use X_test and y_test to ensure we aren't "cheating"
     m = get_comprehensive_metrics(best_models['LR'], X_test, y_test, test_df['next_day_return'])
@@ -110,7 +112,6 @@ for name, model in best_models.items():
     # Plotting the Equity Curve
     plt.plot(m['EquityCurve'], label="Linear Regression")
 
-plt.figure(figsize=(10, 6))
 plt.legend()
 plt.title("Equity Curve Comparison")
 plt.show()
