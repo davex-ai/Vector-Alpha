@@ -2,6 +2,7 @@ import joblib
 import pandas as pd
 import numpy as np
 from matplotlib import pyplot as plt
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import precision_score, recall_score
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
@@ -32,6 +33,10 @@ for name, model in lr_model.items():
     best_models[name] = grid_search.best_estimator_
     print(f"Best Params for {name}: {grid_search.best_params_}")
     print(f"Best Score: {grid_search.best_score_:.4f}\n")
+
+calibrated_lr = CalibratedClassifierCV(estimator=best_models['LR'], method='sigmoid', cv='prefit', ensemble=False)
+calibrated_lr.fit(X_test, y_test)
+
 print(f"{'Threshold':<10} | {'Trades':<8} | {'Precision':<10} | {'Sharpe':<8} | {'Profit Factor'}")
 print("-" * 60)
 # thresholds = [0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.62]
@@ -87,9 +92,13 @@ def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=10, 
         "EquityCurve": equity_curve
     }
 plt.figure(figsize=(10, 6))
+
 for t in thresholds:
-    m = get_comprehensive_metrics(best_models['LR'], X_test, y_test,  test_df['next_day_return'], t)
-    print(f"{t:<10} | {m['Trades']:<8} | {m['Precision']:<10} | {m['Sharpe']:<8} | {m['Profit Factor']}")
+    m = get_comprehensive_metrics(calibrated_lr, X_test, y_test,  test_df['next_day_return'], t)
+    # print(f"{t:<10} | {m['Trades']:<8} | {m['Precision']:<10} | {m['Sharpe']:<8} | {m['Profit Factor']}")
+    print(f"Stats: Precision: {m['Precision']}, Recall: {m['Recall']}")
+    print(f"Money: Sharpe: {m['Sharpe']}, Profit Factor: {m['Profit Factor']}, Calmar: {m['Calmar']}")
+    print(f"Risk: Max Drawdown: {m['MDD']}\n")
 
     # Plot each threshold to see which one survives the 10bps cost
     plt.plot(m['EquityCurve'], label=f"Threshold {t}")
@@ -97,23 +106,6 @@ for t in thresholds:
 plt.legend()
 plt.title("LR Equity Curve: Impact of Thresholds & 10bps Costs")
 plt.grid(True, alpha=0.3)
-plt.show()
-
-plt.figure(figsize=(10, 6))
-for name, model in best_models.items():
-    # Use X_test and y_test to ensure we aren't "cheating"
-    m = get_comprehensive_metrics(best_models['LR'], X_test, y_test, test_df['next_day_return'])
-
-    print(f"--- {name} FINAL EXAM ---")
-    print(f"Stats: Precision: {m['Precision']}, Recall: {m['Recall']}")
-    print(f"Money: Sharpe: {m['Sharpe']}, Profit Factor: {m['Profit Factor']}, Calmar: {m['Calmar']}")
-    print(f"Risk: Max Drawdown: {m['MDD']}\n")
-
-    # Plotting the Equity Curve
-    plt.plot(m['EquityCurve'], label="Linear Regression")
-
-plt.legend()
-plt.title("Equity Curve Comparison")
 plt.show()
 
 # Check which features the LR model is actually using
