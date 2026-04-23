@@ -26,4 +26,16 @@ features_to_scale = ['1d_return', '5d_return', 'RSI', 'volume_avg_ratio', 'dist_
 df[features_to_scale] = df.groupby('Date')[features_to_scale].transform(lambda x: (x - x.mean()) / x.std())
 df.dropna(inplace=True)
 
-print(df.columns)
+X = df[features_to_scale]
+y = df['y']
+split_point = int(len(df) * 0.8)
+
+train_df = df.iloc[:split_point]
+test_df = df.iloc[split_point:]
+
+X_train = train_df[features_to_scale]
+y_train = train_df['y']
+
+
+X_test = test_df[features_to_scale]
+y_test = test_df['y']

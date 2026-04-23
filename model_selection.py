@@ -4,6 +4,7 @@ from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.metrics import precision_score, recall_score
 from sklearn.model_selection import TimeSeriesSplit, GridSearchCV
 from sklearn.svm import SVC
+from feature_engineering import X, y, split_point, train_df, test_df, y_test, X_test, X_train, y_train
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -16,19 +17,6 @@ models = {
     "GBM": GradientBoostingClassifier(), # learning_rate , n_estimators, max_depth, and subsample.
     "SVM": SVC()
 }
-X = df[features_to_scale]
-y = df['y']
-split_point = int(len(df) * 0.8)
-
-train_df = df.iloc[:split_point]
-test_df = df.iloc[split_point:]
-
-X_train = train_df[features_to_scale]
-y_train = train_df['y']
-
-
-X_test = test_df[features_to_scale]
-y_test = test_df['y']
 tscv = TimeSeriesSplit(n_splits=5)
 print(list(X_test.columns))
 
@@ -38,48 +26,49 @@ param_grids = {
         'penalty': ['l2'],
         'solver': ['lbfgs']
     },
-    "RF": {
-        'n_estimators': [100, 200],
-        'max_depth': [None, 10, 20],
-        'min_samples_leaf': [1, 5]
-    },
-    "GBM": {
-        'learning_rate': [0.01, 0.1],
-        'n_estimators': [100, 200],
-        'subsample': [0.8, 1.0]
-    },
-    "SVM": {
-        'C': [0.1, 1.0, 10.0],
-        'kernel': ['rbf', 'poly'],
-        'gamma': ['scale', 'auto']
-    }
+    # "RF": {
+    #     'n_estimators': [100, 200],
+    #     'max_depth': [None, 10, 20],
+    #     'min_samples_leaf': [1, 5]
+    # },
+    # "GBM": {
+    #     'learning_rate': [0.01, 0.1],
+    #     'n_estimators': [100, 200],
+    #     'subsample': [0.8, 1.0]
+    # },
+    # "SVM": {
+    #     'C': [0.1, 1.0, 10.0],
+    #     'kernel': ['rbf', 'poly'],
+    #     'gamma': ['scale', 'auto']
+    # }
 }
+
 best_models = {}
+if __name__ == "__main__":
 
-for name, model in models.items():
-    print(f"--- Running Grid Search for {name} ---")
+    for name, model in models.items():
+        print(f"--- Running Grid Search for {name} ---")
 
-    # We use 'precision' as the scoring because in trading,
-    # we care most about being right when we actually signal a "Buy" (y=1).
-    grid_search = GridSearchCV(
-        estimator=model,
-        param_grid=param_grids[name],
-        cv=tscv,
-        scoring='precision',
-        n_jobs=-1  # Use all CPU cores to speed it up
-    )
+        # We use 'precision' as the scoring because in trading,
+        # we care most about being right when we actually signal a "Buy" (y=1).
+        grid_search = GridSearchCV(
+            estimator=model,
+            param_grid=param_grids[name],
+            cv=tscv,
+            scoring='precision',
+            n_jobs=-1  # Use all CPU cores to speed it up
+        )
 
-    grid_search.fit(X_train, y_train)
+        grid_search.fit(X_train, y_train)
 
-    best_models[name] = grid_search.best_estimator_
-    print(f"Best Params for {name}: {grid_search.best_params_}")
-    print(f"Best Score: {grid_search.best_score_:.4f}\n")
-
+        best_models[name] = grid_search.best_estimator_
+        print(f"Best Params for {name}: {grid_search.best_params_}")
+        print(f"Best Score: {grid_search.best_score_:.4f}\n")
 
 def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=10):
     # 1. Get Predictions (0 or 1)
     probs = model.predict_proba(X_test)[:, 1]
-    preds = (probs > 0.55).astype(int)
+    preds = (probs >= 0.50).astype(int)
 
     cost_pct = cost_bps /10000
 
@@ -109,6 +98,7 @@ def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=10):
     # Calmar Ratio (Annual Return / Max Drawdown)
     annual_return = strat_returns.mean() * 252
     calmar = annual_return / abs(mdd) if mdd != 0 else 0
+    total_trades = preds.sum()
 
     # Sharpe Ratio
     sharpe = (strat_returns.mean() / strat_returns.std()) * np.sqrt(252) if strat_returns.std() != 0 else 0
