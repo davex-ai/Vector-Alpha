@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import precision_score, recall_score
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 
-from feature_engineering import features_to_scale
+from feature_engineering import features_to_scale, cols_to_minmax
 from feature_engineering import X_train, y_train,  X_test, y_test,  test_df
 
 param_grid = {
@@ -118,7 +118,7 @@ plt.show()
 
 # Check which features the LR model is actually using
 importance = pd.DataFrame({
-    'Feature': features_to_scale,
+    'Feature': features_to_scale + cols_to_minmax,
     'Weight': best_models['LR'].coef_[0]
 }).sort_values(by='Weight', ascending=False)
 print(importance)
