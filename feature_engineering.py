@@ -1,15 +1,21 @@
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 import numpy as np
-from load_data import df, g
+from load_data import df, g, sector_map
 
 df['1d_return'] = g['Close'].pct_change()
 df['5d_return'] = g['Close'].pct_change(5)
 df['next_day_return'] = g['1d_return'].shift(-1)
-df['y'] = (df['next_day_return'] > 0).astype(int)
+
+
+df['Sector'] = df.index.get_level_values('Ticker').map(sector_map)
+df['sector_mean_return'] = df.groupby(['Date', 'Sector'])['1d_return'].transform('mean')
+df['next_day_sector_mean'] = g['sector_mean_return'].shift(-1)
+
+# df['y'] = (df['next_day_return'] > 0).astype(int)
+df['y'] = (df['next_day_return'] > df['next_day_sector_mean']).astype(int)
 
 df['sma_5'] = g['Close'].transform(lambda x: x.rolling(5).mean())
 df['sma_20'] = g['Close'].transform(lambda x: x.rolling(20).mean())
-
 df['sma_crossover'] = df['sma_5'] / df['sma_20']
 df['sma_20_slope'] = df['sma_20'].pct_change(5)
 
@@ -37,13 +43,14 @@ df['volume_change'] = g['Volume'].pct_change()
 df['volume_avg_ratio'] = df['Volume'] / g['Volume'].transform(lambda x: x.rolling(20).mean())
 
 df['rsi_trend'] = g['Close'].transform(calculate_rsi) * df['sma_crossover']
+df['rsi_vol'] = df['rsi_trend'] * df['volume_change']
 
-features_to_scale = ['1d_return', 'vol_adj_return', '5d_return', 'dist_from_MA20', 'dist_from_MA10', 'dist_from_MA5', 'std_5', 'std_10', 'volume_change',]
-df[features_to_scale] = df.groupby('Date')[features_to_scale].transform(lambda x: (x - x.mean()) / x.std())
+features_to_scale = ['1d_return', 'vol_adj_return', '5d_return', 'dist_from_MA20', 'dist_from_MA10', 'dist_from_MA5', 'std_5', 'std_10', 'volume_change', ' ']
+# df[features_to_scale] = df.groupby('Date')[features_to_scale].transform(lambda x: (x - x.mean()) / x.std())
+df[features_to_scale] = df.groupby('Date', 'Sector')[features_to_scale].transform(lambda x: (x - x.mean()) / x.std() if  x.std() > 0 else 0)
 
-min_scaler = MinMaxScaler()
+min_scaler = StandardScaler()
 cols_to_minmax = [ 'volume_avg_ratio', 'sma_crossover', 'rsi_trend', 'high_vol_regime']
-
 df.dropna(inplace=True)
 
 X = df[features_to_scale + cols_to_minmax]
