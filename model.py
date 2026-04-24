@@ -2,7 +2,6 @@ import joblib
 import pandas as pd
 import numpy as np
 from matplotlib import pyplot as plt
-from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import precision_score, recall_score
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
@@ -12,7 +11,7 @@ from feature_engineering import X_train, y_train,  X_test, y_test,  test_df
 
 param_grid = {
     "LR":{
-    'C': [0.01, 0.1],
+    'C': [0.001, 0.005, 0.01],
     'solver': ['lbfgs']
 }}
 
@@ -36,8 +35,11 @@ for name, model in lr_model.items():
 
 # thresholds = [0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.62]
 thresholds = [0.35, 0.40, 0.45, 0.48, 0.50, 0.55]
-
-def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=10, threshold=0.50):
+probs = best_models['LR'].predict_proba(X_test)[:, 1]
+plt.hist(probs, bins=50)
+plt.title("Probability Distribution")
+plt.show()
+def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=20, threshold=0.50):
     # 1. Get Predictions (0 or 1)
     probs = model.predict_proba(X_test)[:, 1]
     preds = (probs >= threshold).astype(int)
