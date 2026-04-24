@@ -12,11 +12,11 @@ from feature_engineering import X_train, y_train,  X_test, y_test,  test_df
 
 param_grid = {
     "LR":{
-    'C': [0.01, 0.1, 1, 10, 100],
-    'solver': ['lbfgs']  # Standard solver for L2
+    'C': [0.01, 0.1],
+    'solver': ['lbfgs']
 }}
 
-lr_model = {"LR" :LogisticRegression(class_weight={0: 1.1, 1: 1.0})}
+lr_model = {"LR" :LogisticRegression(class_weight={0: 1.2, 1: 1.0})}
 tscv = TimeSeriesSplit(n_splits=5)
 best_models = {}
 for name, model in lr_model.items():
@@ -34,11 +34,6 @@ for name, model in lr_model.items():
     print(f"Best Params for {name}: {grid_search.best_params_}")
     print(f"Best Score: {grid_search.best_score_:.4f}\n")
 
-calibrated_lr = CalibratedClassifierCV(estimator=best_models['LR'], method='sigmoid', cv='prefit', ensemble=False)
-calibrated_lr.fit(X_test, y_test)
-
-print(f"{'Threshold':<10} | {'Trades':<8} | {'Precision':<10} | {'Sharpe':<8} | {'Profit Factor'}")
-print("-" * 60)
 # thresholds = [0.50, 0.52, 0.54, 0.56, 0.58, 0.60, 0.62]
 thresholds = [0.35, 0.40, 0.45, 0.48, 0.50, 0.55]
 
@@ -93,12 +88,11 @@ def get_comprehensive_metrics(model, X_test, y_test, real_returns, cost_bps=10, 
     }
 plt.figure(figsize=(10, 6))
 
+print(f"{'Threshold':<10} | {'Trades':<8} | {'Precision':<10} | {'Sharpe':<8} | {'Profit Factor':<10} | {'Calmar':<8} | {'Precision':<8} | {'Recall':<8} | {'MDD':<8} | {'Sortino':<8}")
+print("-" * 120)
 for t in thresholds:
-    m = get_comprehensive_metrics(calibrated_lr, X_test, y_test,  test_df['next_day_return'], t)
-    # print(f"{t:<10} | {m['Trades']:<8} | {m['Precision']:<10} | {m['Sharpe']:<8} | {m['Profit Factor']}")
-    print(f"Stats: Precision: {m['Precision']}, Recall: {m['Recall']}")
-    print(f"Money: Sharpe: {m['Sharpe']}, Profit Factor: {m['Profit Factor']}, Calmar: {m['Calmar']}")
-    print(f"Risk: Max Drawdown: {m['MDD']}\n")
+    m = get_comprehensive_metrics(best_models['LR'], X_test, y_test,  test_df['next_day_return'], t)
+    print(f"{t:<10} | {m['Trades']:<8} | {m['Precision']:<10} | {m['Sharpe']:<8} | {m['Profit Factor']:<10} | {m['Calmar']:<8} | {m['Precision']:<8} | {m['Recall']:<8} | {m['MDD']:<8} | {m['Sortino']:<8}")
 
     # Plot each threshold to see which one survives the 10bps cost
     plt.plot(m['EquityCurve'], label=f"Threshold {t}")
